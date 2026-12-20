@@ -1031,9 +1031,9 @@ public class MatchManager
             Context.Config.Cvars.TryGetValue("mp_overtime_maxrounds", out var s) &&
             int.TryParse(s, out var v) && v > 0)
             return v;
-        var cv = ConVar.Find("mp_overtime_maxrounds");
-        if (cv != null && cv.GetPrimitiveValue<int>() > 0)
-            return cv.GetPrimitiveValue<int>();
+        var cv = ConVar<int>.Find("mp_overtime_maxrounds");
+        if (cv != null && cv.Value > 0)
+            return cv.Value;
         return 6;
     }
 

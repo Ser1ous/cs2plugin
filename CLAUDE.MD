@@ -2,7 +2,7 @@
 
 ## What this project is
 
-A [CounterStrikeSharp](https://github.com/roflmuffin/CounterStrikeSharp) plugin for CS2 written in C# (.NET 8). It manages competitive matches: loads a match config from a JSON URL, runs warmup → knife round → live match → multi-map series, and logs everything to MySQL.
+A [CounterStrikeSharp](https://github.com/roflmuffin/CounterStrikeSharp) plugin for CS2 written in C# (.NET 10). It manages competitive matches: loads a match config from a JSON URL, runs warmup → knife round → live match → multi-map series, and logs everything to MySQL.
 
 ## Build
 

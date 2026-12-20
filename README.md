@@ -26,13 +26,13 @@ A CounterStrikeSharp plugin for CS2 competitive match management. Supports loadi
 | Requirement | Version |
 |---|---|
 | CS2 Dedicated Server | Latest |
-| [CounterStrikeSharp](https://github.com/roflmuffin/CounterStrikeSharp) | ≥ 1.0.305 |
+| [CounterStrikeSharp](https://github.com/roflmuffin/CounterStrikeSharp) | ≥ 1.0.381 |
 | MySQL / MariaDB | ≥ 5.7 / 10.3 |
-| .NET Runtime | 8.0 (bundled with CSS) |
+| .NET Runtime | 10.0 (bundled with CSS) |
 
 ### Build machine (to compile the plugin)
 
-- [.NET SDK 8.0+](https://dotnet.microsoft.com/download)
+- [.NET SDK 10.0+](https://dotnet.microsoft.com/download)
 
 ---
 
