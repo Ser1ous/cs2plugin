@@ -253,7 +253,7 @@ public class MatchManager
             // "stuck pause" symptom where a previous match's pause state
             // survived a map reload into AIM.
             Console.WriteLine($"[CS2Match] Map starting (AIM mode): {mapName}");
-            _aimManager.OnAimMapStart();
+            _aimManager.OnAimMapStart(mapName);
             return;
         }
 

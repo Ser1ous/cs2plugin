@@ -33,6 +33,14 @@ public class AimManager
     private bool _aimConfigApplied = false;
 
     /// <summary>
+    /// Real map name behind a workshop-ID <c>AimMapName</c>. The engine
+    /// reports the VPK name ("aim_map"), never the ID, so we remember the
+    /// name of the map that EnterAimMode() loaded and compare against it
+    /// in IsAimMap().
+    /// </summary>
+    private string? _workshopAimMapName;
+
+    /// <summary>
     /// Freezetime used by AIM mode. Hard-coded at 2s per product spec —
     /// fast enough for aim practice rotations without being instant.
     /// Also written into aim.cfg, but kept here as a belt-and-braces
@@ -143,8 +151,16 @@ public class AimManager
     /// unpause cvar burst as defence-in-depth against any
     /// pausetimer state that survived the map load.
     /// </summary>
-    public void OnAimMapStart()
+    public void OnAimMapStart(string mapName)
     {
+        // _isModeApplying is only set while our own AIM map change is in
+        // flight, so the map starting now is the workshop AIM map.
+        if (_isModeApplying && _config != null && MapChanger.IsWorkshopId(_config.AimMapName.Trim()))
+        {
+            _workshopAimMapName = mapName;
+            Console.WriteLine($"[CS2Match] AIM workshop map {_config.AimMapName} loaded as '{mapName}'");
+        }
+
         _aimConfigApplied = false;
         _isModeApplying   = false;
 
@@ -224,6 +240,11 @@ public class AimManager
     public bool IsAimMap(string mapName)
     {
         if (_config == null) return false;
-        return string.Equals(mapName, _config.AimMapName, StringComparison.OrdinalIgnoreCase);
+        string aimMap = _config.AimMapName.Trim();
+        if (MapChanger.IsWorkshopId(aimMap))
+            return _workshopAimMapName != null &&
+                   string.Equals(mapName, _workshopAimMapName, StringComparison.OrdinalIgnoreCase);
+
+        return string.Equals(mapName, aimMap, StringComparison.OrdinalIgnoreCase);
     }
 }
