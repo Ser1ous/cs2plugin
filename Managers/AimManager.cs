@@ -41,12 +41,25 @@ public class AimManager
     private string? _workshopAimMapName;
 
     /// <summary>
-    /// Freezetime used by AIM mode. Hard-coded at 2s per product spec —
+    /// Freezetime used by AIM mode. Hard-coded at 1s per product spec —
     /// fast enough for aim practice rotations without being instant.
     /// Also written into aim.cfg, but kept here as a belt-and-braces
     /// override the manager can re-apply at any time.
     /// </summary>
-    public const int AimFreezeTime = 2;
+    public const int AimFreezeTime = 1;
+
+    /// <summary>
+    /// Warmup length in AIM mode. 5 is the lowest value the engine accepts;
+    /// ApplyAimConfig() also ends the warmup outright so the first round
+    /// starts right away.
+    /// </summary>
+    public const int AimWarmupTime = 5;
+
+    /// <summary>
+    /// Warmup length restored when leaving AIM mode; warmup.cfg then sets
+    /// the match's own value.
+    /// </summary>
+    public const int MatchWarmupTimeDefault = 30;
 
     /// <summary>
     /// Default competitive freezetime we fall back to when leaving AIM
@@ -130,11 +143,13 @@ public class AimManager
         Server.ExecuteCommand("mp_unpause_match");
         Server.ExecuteCommand("sv_pausable 0");
 
+        Server.ExecuteCommand($"mp_warmuptime {AimWarmupTime}");
+
         // End any leftover warmup immediately so the server doesn't
         // sit in a frozen ready-up screen.
         Server.ExecuteCommand("mp_warmup_end");
 
-        // AIM freezetime lock (spec: 2s)
+        // AIM freezetime lock (spec: 1s)
         Server.ExecuteCommand($"mp_freezetime {AimFreezeTime}");
 
         Console.WriteLine("[CS2Match] ForceAimUnpauseSequence: complete");
@@ -194,23 +209,26 @@ public class AimManager
         Console.WriteLine($"[CS2Match] Applying AIM config: {_config.AimCfgName}");
         _cfgExecutor.ExecCfg(_config.AimCfgName);
 
-        // Force AIM-mode freezetime to exactly 2 seconds. Executed AFTER
+        // Force AIM-mode freezetime to exactly 1 second. Executed AFTER
         // the cfg so it overrides whatever value the cfg file carries —
-        // this keeps the spec-mandated 2s locked-in even if someone edits
+        // this keeps the spec-mandated 1s locked-in even if someone edits
         // aim.cfg locally. Only AIM sessions see this; StartLive() runs
         // competitive.cfg which sets its own freezetime and then applies
         // the JSON cvars, cleanly overwriting the AIM value.
         Server.ExecuteCommand($"mp_freezetime {AimFreezeTime}");
-        Console.WriteLine($"[CS2Match] AIM mp_freezetime locked to {AimFreezeTime}s");
+        Server.ExecuteCommand($"mp_warmuptime {AimWarmupTime}");
+        // Must come last: changing mp_warmuptime resets a running warmup.
+        Server.ExecuteCommand("mp_warmup_end");
+        Console.WriteLine($"[CS2Match] AIM mp_freezetime locked to {AimFreezeTime}s, warmup skipped");
 
         _aimConfigApplied = true;
     }
 
     /// <summary>
-    /// Forcibly re-applies mp_freezetime 2 without re-running the full
+    /// Forcibly re-applies mp_freezetime 1 without re-running the full
     /// cfg. Used when the first player joins an AIM map that hasn't
     /// had a round start yet — guarantees the player's very first
-    /// freezetime is 2s, not whatever value (usually 15) the server
+    /// freezetime is 1s, not whatever value (usually 15) the server
     /// booted with.
     /// </summary>
     public void ForceAimFreezetimeNow()
@@ -229,6 +247,7 @@ public class AimManager
     {
         Console.WriteLine($"[CS2Match] Clearing AIM overrides (freezetime → {LiveFreezeTimeDefault}s, overtime → enabled)");
         Server.ExecuteCommand($"mp_freezetime {LiveFreezeTimeDefault}");
+        Server.ExecuteCommand($"mp_warmuptime {MatchWarmupTimeDefault}");
         // aim.cfg sets mp_overtime_enable 0; reset it here so the AIM→match
         // transition can't leave OT disabled for the upcoming warmup/live.
         // competitive.cfg + StartLive re-assert this too, but resetting now

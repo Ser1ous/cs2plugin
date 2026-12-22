@@ -837,7 +837,7 @@ public class PluginEventHandler
                 _matchManager.AimManager.ForceAimUnpauseSequence();
 
                 // Apply the AIM cfg the instant anyone shows up so the very
-                // first round they see uses mp_freezetime 2, not whatever the
+                // first round they see uses mp_freezetime 1, not whatever the
                 // server booted with. EnsureAimApplied is idempotent — only
                 // the first connect on a given map actually runs the cfg.
                 bool justApplied = _matchManager.AimManager.EnsureAimApplied();
