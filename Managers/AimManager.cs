@@ -49,19 +49,6 @@ public class AimManager
     public const int AimFreezeTime = 1;
 
     /// <summary>
-    /// Warmup length in AIM mode. 5 is the lowest value the engine accepts;
-    /// ApplyAimConfig() also ends the warmup outright so the first round
-    /// starts right away.
-    /// </summary>
-    public const int AimWarmupTime = 5;
-
-    /// <summary>
-    /// Warmup length restored when leaving AIM mode; warmup.cfg then sets
-    /// the match's own value.
-    /// </summary>
-    public const int MatchWarmupTimeDefault = 30;
-
-    /// <summary>
     /// Default competitive freezetime we fall back to when leaving AIM
     /// mode, in case warmup.cfg / competitive.cfg aren't applied yet.
     /// Overwritten by the match's own cvars as soon as the live cfg
@@ -143,8 +130,6 @@ public class AimManager
         Server.ExecuteCommand("mp_unpause_match");
         Server.ExecuteCommand("sv_pausable 0");
 
-        Server.ExecuteCommand($"mp_warmuptime {AimWarmupTime}");
-
         // End any leftover warmup immediately so the server doesn't
         // sit in a frozen ready-up screen.
         Server.ExecuteCommand("mp_warmup_end");
@@ -216,10 +201,7 @@ public class AimManager
         // competitive.cfg which sets its own freezetime and then applies
         // the JSON cvars, cleanly overwriting the AIM value.
         Server.ExecuteCommand($"mp_freezetime {AimFreezeTime}");
-        Server.ExecuteCommand($"mp_warmuptime {AimWarmupTime}");
-        // Must come last: changing mp_warmuptime resets a running warmup.
-        Server.ExecuteCommand("mp_warmup_end");
-        Console.WriteLine($"[CS2Match] AIM mp_freezetime locked to {AimFreezeTime}s, warmup skipped");
+        Console.WriteLine($"[CS2Match] AIM mp_freezetime locked to {AimFreezeTime}s");
 
         _aimConfigApplied = true;
     }
@@ -247,7 +229,6 @@ public class AimManager
     {
         Console.WriteLine($"[CS2Match] Clearing AIM overrides (freezetime → {LiveFreezeTimeDefault}s, overtime → enabled)");
         Server.ExecuteCommand($"mp_freezetime {LiveFreezeTimeDefault}");
-        Server.ExecuteCommand($"mp_warmuptime {MatchWarmupTimeDefault}");
         // aim.cfg sets mp_overtime_enable 0; reset it here so the AIM→match
         // transition can't leave OT disabled for the upcoming warmup/live.
         // competitive.cfg + StartLive re-assert this too, but resetting now

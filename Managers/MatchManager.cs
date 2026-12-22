@@ -155,10 +155,10 @@ public class MatchManager
             // Context so ready/pause/enforcement dicts never alias.
             AbortMatch(silent: true);
 
-            // Revert any AIM-only cvar overrides (e.g. mp_freezetime 1)
+            // Revert any AIM-only cvar overrides (e.g. mp_freezetime 2)
             // so the upcoming competitive preset / warmup.cfg / JSON
             // cvars cleanly overwrite them. Without this, an AIM→Live
-            // transition could leave the 1s freezetime in effect until
+            // transition could leave the 2s freezetime in effect until
             // the first cfg load.
             _aimManager.ClearAimOverrides();
 
@@ -245,7 +245,7 @@ public class MatchManager
             // AIM mode: flag pending so OnFirstRoundStart applies the aim cfg.
             // Also reset AimManager's "applied" flag AND its loop guard so
             // the new map re-runs the cfg (and importantly re-locks
-            // mp_freezetime 1) either on the first RoundStart or on the
+            // mp_freezetime 2) either on the first RoundStart or on the
             // first player connect — whichever fires first.
             //
             // OnAimMapStart() also re-asserts mp_warmup_pausetimer 0,
