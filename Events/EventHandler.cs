@@ -503,17 +503,77 @@ public class PluginEventHandler
         int round = _matchManager.GetCurrentRound();
         string weapon = string.IsNullOrEmpty(@event.Weapon) ? "unknown" : @event.Weapon;
 
-        BroadcastAll($" \x04[Match]\x01 \x02{killer.PlayerName}\x01 killed a chicken with \x09{weapon}\x01 (round \x09{round}\x01)");
+        var chickenOwner = ResolveChickenOwner(@event.Otherid);
+        string? relation = chickenOwner == null ? null : GetChickenRelation(killer, chickenOwner);
+
+        string chickenText = chickenOwner == null
+            ? "a chicken"
+            : relation switch
+            {
+                ChickenRelation.Own      => "\x10their own\x01 chicken",
+                ChickenRelation.Teammate => $"teammate \x04{chickenOwner.Name}\x01's chicken",
+                ChickenRelation.Enemy    => $"enemy \x02{chickenOwner.Name}\x01's chicken",
+                _                        => $"\x10{chickenOwner.Name}\x01's chicken",
+            };
+
+        BroadcastAll($" \x04[Match]\x01 \x02{killer.PlayerName}\x01 killed {chickenText} with \x09{weapon}\x01 (round \x09{round}\x01)");
 
         if (ctx.State == MatchState.Live)
         {
             _ = _db.LogChickenKillAsync(new ChickenKillData(
                 ctx.Config.MatchId, round,
                 killer.SteamID, killer.PlayerName,
-                killer.TeamNum, weapon));
+                killer.TeamNum, weapon,
+                chickenOwner?.SteamId, chickenOwner?.Name, relation));
         }
 
         return HookResult.Continue;
+    }
+
+    // Item definition of a pet chicken. Neutral map chickens carry no item.
+    private const ushort PetItemDefindex = 4681;
+    private const ulong SteamId64Base = 76561197960265728UL;
+
+    private sealed record ChickenOwner(ulong SteamId, string Name, CCSPlayerController? Player);
+
+    /// <summary>
+    /// Finds whose pet the chicken is, or null for a neutral one. m_leader is not used:
+    /// it is whoever the chicken currently follows, which any player can make a neutral one do.
+    /// </summary>
+    private static ChickenOwner? ResolveChickenOwner(int entityIndex)
+    {
+        var chicken = Utilities.GetEntityFromIndex<CChicken>(entityIndex);
+        if (chicken == null || !chicken.IsValid || chicken.DesignerName != "chicken")
+        {
+            Console.WriteLine($"[CS2Match] Killed chicken entity {entityIndex} is gone, treating it as neutral");
+            return null;
+        }
+
+        var owner = chicken.Owner.Value?.As<CCSPlayerController>();
+        if (owner != null && owner.IsValid && owner.DesignerName == "cs_player_controller" && owner.SteamID != 0)
+            return new ChickenOwner(owner.SteamID, owner.PlayerName, owner);
+
+        // The handle is empty once the owner has left; the item still knows the account.
+        var item = chicken.AttributeManager.Item;
+        if (item.ItemDefinitionIndex != PetItemDefindex || item.AccountID == 0) return null;
+
+        ulong steamId = SteamId64Base + item.AccountID;
+        var player = Utilities.GetPlayerFromSteamId(steamId);
+        return new ChickenOwner(steamId, player?.PlayerName ?? steamId.ToString(), player);
+    }
+
+    private string? GetChickenRelation(CCSPlayerController killer, ChickenOwner owner)
+    {
+        if (killer.SteamID == owner.SteamId) return ChickenRelation.Own;
+
+        // Match rosters first: they hold even when the owner is spectating or has left.
+        int killerTeam = _matchManager.GetConfigTeamForPlayer(killer.SteamID);
+        int ownerTeam = _matchManager.GetConfigTeamForPlayer(owner.SteamId);
+        if (killerTeam != 0 && ownerTeam != 0)
+            return killerTeam == ownerTeam ? ChickenRelation.Teammate : ChickenRelation.Enemy;
+
+        if (owner.Player is not { IsValid: true } player || player.TeamNum < (int)TeamSide.Terrorist) return null;
+        return killer.TeamNum == player.TeamNum ? ChickenRelation.Teammate : ChickenRelation.Enemy;
     }
 
     // -------------------------------------------------------------------------

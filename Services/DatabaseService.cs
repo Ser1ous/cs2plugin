@@ -182,6 +182,9 @@ public class DatabaseService
     killer_name      VARCHAR(128),
     killer_team      TINYINT,
     weapon           VARCHAR(64),
+    chicken_owner_steamid  BIGINT UNSIGNED NULL,
+    chicken_owner_name     VARCHAR(255) NULL,
+    chicken_owner_relation VARCHAR(16) NULL,
     created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_match_id (match_id)
 )",
@@ -741,18 +744,44 @@ ON DUPLICATE KEY UPDATE
         try
         {
             await using var conn = await _dataSource.OpenConnectionAsync();
-            await using var cmd = new MySqlCommand(@"
-INSERT INTO chicken_kills (match_id, round, killer_steamid, killer_name, killer_team, weapon)
-VALUES (@mid, @round, @sid, @name, @team, @weapon)", conn);
-            cmd.Parameters.AddWithValue("@mid",    d.MatchId);
-            cmd.Parameters.AddWithValue("@round",  d.Round);
-            cmd.Parameters.AddWithValue("@sid",    d.KillerSteamId);
-            cmd.Parameters.AddWithValue("@name",   (object?)d.KillerName ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@team",   (object?)d.KillerTeam ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@weapon", (object?)d.Weapon ?? DBNull.Value);
-            await cmd.ExecuteNonQueryAsync();
+            try
+            {
+                await InsertChickenKillAsync(conn, d, withOwner: true);
+            }
+            catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.BadFieldError)
+            {
+                // The owner columns come from the Laravel migration. Until it has run, keep the kill itself.
+                Console.WriteLine("[CS2Match] chicken_kills has no owner columns — run the backend migration");
+                await InsertChickenKillAsync(conn, d, withOwner: false);
+            }
         }
         catch (Exception ex) { Console.WriteLine($"[CS2Match] DB LogChickenKill: {ex.Message}"); }
+    }
+
+    private static async Task InsertChickenKillAsync(MySqlConnection conn, ChickenKillData d, bool withOwner)
+    {
+        string columns = "match_id, round, killer_steamid, killer_name, killer_team, weapon";
+        string values = "@mid, @round, @sid, @name, @team, @weapon";
+        if (withOwner)
+        {
+            columns += ", chicken_owner_steamid, chicken_owner_name, chicken_owner_relation";
+            values += ", @osid, @oname, @orel";
+        }
+
+        await using var cmd = new MySqlCommand($"INSERT INTO chicken_kills ({columns}) VALUES ({values})", conn);
+        cmd.Parameters.AddWithValue("@mid",    d.MatchId);
+        cmd.Parameters.AddWithValue("@round",  d.Round);
+        cmd.Parameters.AddWithValue("@sid",    d.KillerSteamId);
+        cmd.Parameters.AddWithValue("@name",   (object?)d.KillerName ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@team",   (object?)d.KillerTeam ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@weapon", (object?)d.Weapon ?? DBNull.Value);
+        if (withOwner)
+        {
+            cmd.Parameters.AddWithValue("@osid",  (object?)d.OwnerSteamId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@oname", (object?)d.OwnerName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@orel",  (object?)d.OwnerRelation ?? DBNull.Value);
+        }
+        await cmd.ExecuteNonQueryAsync();
     }
 }
 
@@ -892,13 +921,24 @@ public record RoundPlayerRow(
     int CashEarned
 );
 
+/// <summary>Values of chicken_kills.chicken_owner_relation: the owner as seen by the killer.</summary>
+public static class ChickenRelation
+{
+    public const string Own      = "own";
+    public const string Teammate = "teammate";
+    public const string Enemy    = "enemy";
+}
+
 public record ChickenKillData(
     string MatchId,
     int Round,
     ulong KillerSteamId,
     string? KillerName,
     int? KillerTeam,
-    string? Weapon
+    string? Weapon,
+    ulong? OwnerSteamId,    // null = neutral chicken
+    string? OwnerName,
+    string? OwnerRelation   // ChickenRelation, null = neutral or unknown
 );
 
 public record MatchRoundRow(

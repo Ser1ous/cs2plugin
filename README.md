@@ -316,6 +316,25 @@ One row per kill during a live match.
 | `victim_x/y/z` | FLOAT | Victim world position |
 | `created_at` | DATETIME | Timestamp |
 
+### `chicken_kills`
+One row per chicken killed during a live match.
+
+| Column | Type | Description |
+|---|---|---|
+| `id` | BIGINT | Auto-increment PK |
+| `match_id` | VARCHAR(64) | Match identifier |
+| `round` | INT | Round number |
+| `killer_steamid` | BIGINT UNSIGNED | Killer SteamID64 |
+| `killer_name` | VARCHAR(128) | Killer name |
+| `killer_team` | TINYINT | Killer team number (2=T, 3=CT) |
+| `weapon` | VARCHAR(64) | Weapon classname |
+| `chicken_owner_steamid` | BIGINT UNSIGNED | Owner of the pet chicken (NULL = neutral chicken) |
+| `chicken_owner_name` | VARCHAR(255) | Owner name |
+| `chicken_owner_relation` | VARCHAR(16) | `own`, `teammate` or `enemy`, relative to the killer |
+| `created_at` | DATETIME | Timestamp |
+
+On an existing database the `chicken_owner_*` columns are added by the backend (Laravel) migration, not by the plugin.
+
 ### `chat_events`
 All chat messages sent during an active match.
 
