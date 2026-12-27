@@ -80,32 +80,25 @@ public class AdminCommands
         info.ReplyToCommand("[CS2Match] Switching to AIM mode.");
     }
 
-    // ser_aim_mode — cancel an unattended live match and return to AIM mode.
-    // Conditions that must ALL be true to act:
-    //   1. A match is active AND its state is Live (loaded via ser_plug_load_url).
-    //   2. No real (non-bot) players are currently connected.
-    // Any other situation is silently ignored — this command is only for
-    // cleaning up matches that nobody joined.
+    // ser_aim_mode — end an unattended match, in any state, and return to AIM
+    // mode. Does nothing without an active match or while any real (non-bot,
+    // non-SourceTV) player is connected; ser_plug_aim_mode forces the switch.
     public void OnSerAimModeCommand(CCSPlayerController? caller, CommandInfo info)
     {
-        var ctx = _matchManager.Context;
-
-        // Ignore if no active match or match is not in Warmup state.
-        if (ctx == null || ctx.State != MatchState.Warmup)
+        if (_matchManager.Context == null)
+        {
+            info.ReplyToCommand("[CS2Match] No active match. Server is in AIM mode.");
             return;
+        }
 
-        // Ignore if any real (non-bot, non-SourceTV) player is still on the server.
-        bool anyHumans = Utilities.GetPlayers()
-            .Any(p => p.IsValid && !p.IsBot && !p.IsHLTV);
-
-        if (anyHumans)
+        if (MatchManager.AnyHumanConnected())
+        {
+            info.ReplyToCommand("[CS2Match] Players are still on the server, match kept.");
             return;
+        }
 
-        Console.WriteLine("[CS2Match] ser_aim_mode: no human players connected — kicking bots and switching to AIM mode.");
-        Server.ExecuteCommand("bot_kick");
-        Server.ExecuteCommand("bot_quota 0");
-        _matchManager.AbortMatch();
-        _aimManager.EnterAimMode();
+        _matchManager.AbandonMatch();
+        info.ReplyToCommand("[CS2Match] Switching to AIM mode.");
     }
 
     public void OnAbortMatchCommand(CCSPlayerController? caller, CommandInfo info)

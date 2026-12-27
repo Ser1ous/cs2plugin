@@ -1,5 +1,6 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Timers;
 using CS2MatchPlugin.Commands;
 using CS2MatchPlugin.Config;
 using CS2MatchPlugin.Events;
@@ -86,7 +87,7 @@ public class CS2Plugin : BasePlugin, IPluginConfig<PluginConfig>
         AddCommand("ser_plug_aim_mode", "Switch server to AIM mode",                   _adminCommands.OnAimModeCommand);
         AddCommand("ser_plug_abort",    "Abort current match",                         _adminCommands.OnAbortMatchCommand);
         AddCommand("ser_plug_status",   "Show match/server status",                    _adminCommands.OnMatchStatusCommand);
-        AddCommand("ser_aim_mode",      "Cancel live match if empty and enter AIM mode", _adminCommands.OnSerAimModeCommand);
+        AddCommand("ser_aim_mode",      "End the match if the server is empty and enter AIM mode", _adminCommands.OnSerAimModeCommand);
 
         // Game events
         RegisterEventHandler<EventRoundStart>         (_eventHandler.OnRoundStart);
@@ -143,6 +144,9 @@ public class CS2Plugin : BasePlugin, IPluginConfig<PluginConfig>
             if (_matchManager.Context != null) return; // match loaded already, skip
             _aimManager.EnterAimMode();
         });
+
+        // Return to AIM mode when everyone has left a match.
+        AddTimer(MatchManager.EmptyCheckInterval, _matchManager.CheckForEmptyServer, TimerFlags.REPEAT);
 
         Console.WriteLine("[CS2Match] Plugin loaded successfully.");
     }

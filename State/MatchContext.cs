@@ -9,6 +9,12 @@ public class MatchContext
     public MatchState StateBeforePause { get; set; } = MatchState.None;
 
     public bool PendingWarmup { get; set; } = false;
+
+    // Empty-server tracking, see MatchManager.CheckForEmptyServer.
+    public bool WarmupStarted { get; set; } = false;
+    public bool HadPlayers { get; set; } = false;
+    public DateTime? EmptySince { get; set; } = null;
+
     public string DemoName { get; set; } = "";
     public int CurrentMapIndex { get; set; } = 0;
 

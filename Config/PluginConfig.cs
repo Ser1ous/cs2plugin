@@ -23,7 +23,7 @@ public class PluginConfig : BasePluginConfig
     //   RoundEndWebhookUrl    — POST {"lobby":"<matchId>","round":<round>}  after every live round.
     //   MapEndWebhookUrl      — POST {"lobby":"<matchId>"}                  after every map end.
     //   MapStartWebhookUrl    — POST {"lobby":"<matchId>"}                  when the knife round starts.
-    //   MapCancelWebhookUrl   — POST {"lobby":"<matchId>"}                  when all players leave during a live/paused match.
+    //   MapCancelWebhookUrl   — POST {"lobby":"<matchId>"}                  when all players leave the match.
     public string RoundEndWebhookUrl    { get; set; } = "";
     public string MapEndWebhookUrl      { get; set; } = "";
     public string MapStartWebhookUrl    { get; set; } = "";

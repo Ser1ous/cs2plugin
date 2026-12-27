@@ -216,6 +216,7 @@ They can be run from server console or in-game by an admin.
 | `ser_plug_status` | Show current match state, score, and map |
 | `ser_plug_abort` | Abort the active match and return to AIM mode |
 | `ser_plug_aim_mode` | Force switch to AIM mode (also aborts any active match) |
+| `ser_aim_mode` | End the active match and return to AIM mode, only if no players are on the server |
 
 ### Example
 
@@ -276,6 +277,8 @@ When no match is active (on plugin load, after a series ends, or after `ser_plug
 
 1. Changes to the map specified in `AimMapName`
 2. Executes `aim.cfg`
+
+The same happens when everyone leaves a match: at once from the knife round on, after 2 minutes during warmup. The lobby is cancelled through `MapCancelWebhookUrl`.
 
 Edit `aim.cfg` to configure respawn, buy settings, round time, etc. for your aim map.
 

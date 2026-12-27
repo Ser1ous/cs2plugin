@@ -23,6 +23,10 @@ public class MatchManager
     private readonly GameModeSwitcher _gameModeSwitcher;
     private readonly WebhookNotifier _webhookNotifier;
 
+    public const float EmptyCheckInterval = 5f;
+    private static readonly TimeSpan EmptyMatchGrace  = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan EmptyWarmupGrace = TimeSpan.FromMinutes(2);
+
     public MatchContext? Context { get; private set; }
 
     /// <summary>
@@ -324,6 +328,7 @@ public class MatchManager
     {
         if (Context == null) return;
         Context.State = MatchState.Warmup;
+        Context.WarmupStarted = true;
         _readyManager.Reset();
 
         // Belt-and-braces: clear any lingering pause state from a previous
@@ -1255,38 +1260,80 @@ public class MatchManager
     /// neutral server state" helper used by force-override loads from AIM).
     /// </summary>
     /// <summary>
-    /// Called when a player disconnects. If the match is live or paused and
-    /// the last registered player just left, fires the map-cancel webhook.
+    /// Called when a player disconnects. Once a match has left warmup, the
+    /// last human leaving ends it and returns the server to AIM mode.
     /// </summary>
     public void OnPlayerDisconnect()
     {
-        var ctx = Context;
-        if (ctx == null) return;
-        if (ctx.State != MatchState.Live && ctx.State != MatchState.Paused) return;
+        if (!IsPastWarmup) return;
 
         // Defer one frame so the engine removes the player from the player list
         // before we count who remains.
         Server.NextFrame(() =>
         {
-            var currentCtx = Context;
-            if (currentCtx == null) return;
-            if (currentCtx.State != MatchState.Live && currentCtx.State != MatchState.Paused) return;
-
-            bool anyHumanConnected = Utilities.GetPlayers()
-                .Any(p => p.IsValid && !p.IsBot && !p.IsHLTV);
-
-            if (!anyHumanConnected)
-            {
-                Console.WriteLine($"[CS2Match] All human players left during live match {currentCtx.Config.MatchId} — kicking bots and switching to AIM.");
-                _webhookNotifier.PostMapCancel(_pluginConfig.MapCancelWebhookUrl, currentCtx.Config.MatchId);
-
-                Server.ExecuteCommand("bot_kick");
-                Server.ExecuteCommand("bot_quota 0");
-                AbortMatch();
-                _plugin.AddTimer(2f, () => _aimManager.EnterAimMode());
-            }
+            if (IsPastWarmup && !AnyHumanConnected())
+                AbandonMatch();
         });
     }
+
+    /// <summary>
+    /// Runs every <see cref="EmptyCheckInterval"/> seconds. Ends a match whose
+    /// players have all left: after a short wait once it is past warmup (in
+    /// case the disconnect event was missed), and after a longer one in warmup,
+    /// where players are briefly absent while they load the map. A warmup
+    /// nobody has joined yet is left to the backend, which cancels it itself.
+    /// </summary>
+    public void CheckForEmptyServer()
+    {
+        var ctx = Context;
+        if (ctx == null) return;
+
+        if (AnyHumanConnected())
+        {
+            ctx.EmptySince = null;
+            // Until the match map is up, these may be players left from AIM.
+            if (ctx.State != MatchState.Warmup || ctx.WarmupStarted)
+                ctx.HadPlayers = true;
+            return;
+        }
+
+        if (!ctx.HadPlayers && !IsPastWarmup) return;
+
+        // Wall clock: Server.CurrentTime restarts on every map change.
+        ctx.EmptySince ??= DateTime.UtcNow;
+        var grace = IsPastWarmup ? EmptyMatchGrace : EmptyWarmupGrace;
+        if (DateTime.UtcNow - ctx.EmptySince.Value >= grace)
+            AbandonMatch();
+    }
+
+    /// <summary>
+    /// Ends the active match because nobody is on the server: tells the
+    /// backend to cancel the lobby and returns the server to AIM mode.
+    /// </summary>
+    public void AbandonMatch()
+    {
+        if (Context == null) return;
+
+        string matchId = Context.Config.MatchId;
+        Console.WriteLine($"[CS2Match] No human players left in match {matchId} (state={Context.State}) — kicking bots and switching to AIM.");
+        _webhookNotifier.PostMapCancel(_pluginConfig.MapCancelWebhookUrl, matchId);
+
+        Server.ExecuteCommand("bot_kick");
+        Server.ExecuteCommand("bot_quota 0");
+        AbortMatch();
+        _plugin.AddTimer(2f, () =>
+        {
+            // A new match may have been loaded in the meantime.
+            if (Context == null)
+                _aimManager.EnterAimMode();
+        });
+    }
+
+    public static bool AnyHumanConnected() =>
+        Utilities.GetPlayers().Any(p => p.IsValid && !p.IsBot && !p.IsHLTV);
+
+    private bool IsPastWarmup =>
+        Context?.State is MatchState.Knife or MatchState.SidePick or MatchState.Live or MatchState.Paused;
 
     public void AbortMatch(bool silent = false)
     {

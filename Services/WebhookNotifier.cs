@@ -57,7 +57,7 @@ public class WebhookNotifier
 
     /// <summary>
     /// Fire-and-forget POST of <c>{"lobby":matchId}</c> to the configured
-    /// map-cancel URL (sent when all players leave during a live/paused match).
+    /// map-cancel URL (sent when all players leave the match).
     /// Empty/whitespace URL is a no-op.
     /// </summary>
     public void PostMapCancel(string url, string matchId)

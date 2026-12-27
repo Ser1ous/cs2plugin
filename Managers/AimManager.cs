@@ -235,6 +235,9 @@ public class AimManager
         // closes the window between warmup start and live start.
         Server.ExecuteCommand("mp_overtime_enable 1");
         _aimConfigApplied = false;
+        // A match loaded while the AIM map change was in flight replaces it, so
+        // OnAimMapStart never clears the guard and AIM mode would stay blocked.
+        _isModeApplying = false;
     }
 
     public bool IsAimMap(string mapName)
