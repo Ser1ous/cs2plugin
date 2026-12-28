@@ -1322,8 +1322,14 @@ public class MatchManager
     /// Called when a player disconnects. Once a match has left warmup, the
     /// last human leaving ends it and returns the server to AIM mode.
     /// </summary>
-    public void OnPlayerDisconnect()
+    public void OnPlayerDisconnect(ulong steamId)
     {
+        // A short warmup visit can fall between two periodic checks, so note
+        // it here; CheckForEmptyServer then ends the match after its wait.
+        if (Context is { State: MatchState.Warmup } ctx && IsMatchMapUp(ctx) &&
+            _readyManager.IsRegisteredPlayer(steamId))
+            ctx.HadPlayers = true;
+
         if (!IsPastWarmup) return;
 
         // Defer one frame so the engine removes the player from the player list
@@ -1356,16 +1362,20 @@ public class MatchManager
         {
             ctx.EmptySince = null;
             // Until the match map is up, these may be players left from AIM.
-            if (ctx.State != MatchState.Warmup || ctx.WarmupStarted)
+            if (ctx.State != MatchState.Warmup || IsMatchMapUp(ctx))
                 ctx.HadPlayers = true;
             return;
         }
 
         if (!ctx.HadPlayers && !IsPastWarmup) return;
 
-        // Wall clock: Server.CurrentTime restarts on every map change.
-        ctx.EmptySince ??= DateTime.UtcNow;
         var grace = IsPastWarmup ? EmptyMatchGrace : EmptyWarmupGrace;
+        // Wall clock: Server.CurrentTime restarts on every map change.
+        if (ctx.EmptySince == null)
+        {
+            ctx.EmptySince = DateTime.UtcNow;
+            Console.WriteLine($"[CS2Match] Match {ctx.Config.MatchId} is empty (state={ctx.State}) — ending it in {grace.TotalSeconds:0}s unless someone joins.");
+        }
         if (DateTime.UtcNow - ctx.EmptySince.Value >= grace)
             AbandonMatch();
     }
@@ -1425,6 +1435,9 @@ public class MatchManager
 
     public static bool AnyHumanConnected() =>
         Utilities.GetPlayers().Any(p => p.IsValid && !p.IsBot && !p.IsHLTV);
+
+    // PendingWarmup: the map has loaded but its first round has not started.
+    private static bool IsMatchMapUp(MatchContext ctx) => ctx.WarmupStarted || ctx.PendingWarmup;
 
     private bool IsPastWarmup =>
         Context?.State is MatchState.Knife or MatchState.SidePick or MatchState.Live or MatchState.Paused;

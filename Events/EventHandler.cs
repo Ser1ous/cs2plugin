@@ -838,7 +838,7 @@ public class PluginEventHandler
         // Drop from the live AliveTeam* tracking so a mid-round DC can't
         // leave a phantom "alive" teammate that masks a real 1vN.
         _matchManager.HandlePlayerLeftAlive(player.SteamID);
-        _matchManager.OnPlayerDisconnect();
+        _matchManager.OnPlayerDisconnect(player.SteamID);
         return HookResult.Continue;
     }
 
