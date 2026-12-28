@@ -59,4 +59,14 @@ public class TeamConfig
             return count;
         }
     }
+
+    /// <summary>
+    /// Bot names from the match JSON ("BOT_n": "name"), without characters
+    /// that would break the hand-built JSON of webhooks and match events.
+    /// </summary>
+    public List<string> BotNames => Players
+        .Where(p => IsBotId(p.Key))
+        .Select(p => new string((p.Value ?? "").Where(c => !char.IsControl(c) && c != '"' && c != '\\').ToArray()).Trim())
+        .Where(name => name.Length > 0)
+        .ToList();
 }

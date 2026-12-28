@@ -742,6 +742,58 @@ public class MatchManager
         Server.ExecuteCommand($"bot_quota {total}");
 
         Console.WriteLine($"[CS2Match] SpawnBots: spawned {total} bots ({Context.BotCountTeam1} team1, {Context.BotCountTeam2} team2)");
+
+        // 4. The console commands above run after this frame, so the bots
+        //    get their names once they have joined their teams.
+        var spawnContext = Context;
+        _plugin.AddTimer(1f, () =>
+        {
+            if (Context != spawnContext) return;
+            Context.BotNamesBySlot.Clear();
+            ApplyBotNames();
+        });
+    }
+
+    /// <summary>
+    /// Renames the match bots to the names from the match JSON. A bot keeps
+    /// its name for the whole match, also after the teams swap sides. Safe to
+    /// call multiple times; bots without a name in the JSON are left alone.
+    /// </summary>
+    public void ApplyBotNames()
+    {
+        if (Context == null || !HasBots) return;
+
+        var assigned = Context.BotNamesBySlot;
+        var bots = Utilities.GetPlayers()
+            .Where(p => p.IsValid && p.IsBot && !p.IsHLTV)
+            .OrderBy(p => p.Slot)
+            .ToList();
+
+        // Free the names of bots that have left.
+        foreach (int slot in assigned.Keys.Where(slot => bots.All(b => b.Slot != slot)).ToList())
+            assigned.Remove(slot);
+
+        foreach (var bot in bots)
+        {
+            if (!assigned.TryGetValue(bot.Slot, out var entry))
+            {
+                int team = GetConfigTeamFromSide(bot.TeamNum);
+                if (team == 0) continue;
+
+                var freeNames = (team == 1 ? Context.Config.Team1 : Context.Config.Team2).BotNames;
+                foreach (var taken in assigned.Values.Where(a => a.Team == team))
+                    freeNames.Remove(taken.Name);
+                if (freeNames.Count == 0) continue;
+
+                entry = (team, freeNames[0]);
+                assigned[bot.Slot] = entry;
+            }
+
+            if (bot.PlayerName == entry.Name) continue;
+
+            bot.PlayerName = entry.Name;
+            Utilities.SetStateChanged(bot, "CBasePlayerController", "m_iszPlayerName");
+        }
     }
 
     private static void ExecuteBotCvars()

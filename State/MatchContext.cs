@@ -23,6 +23,9 @@ public class MatchContext
     public int BotCountTeam1 { get; set; } = 0;
     public int BotCountTeam2 { get; set; } = 0;
 
+    /// <summary>Names given to the match bots, by player slot.</summary>
+    public Dictionary<int, (int Team, string Name)> BotNamesBySlot { get; } = new();
+
     public TeamSide KnifeWinnerCsTeam { get; set; } = TeamSide.None;
     public int KnifeWinnerConfigTeam { get; set; } = 0;
 

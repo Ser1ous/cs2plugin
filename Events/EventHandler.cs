@@ -43,6 +43,9 @@ public class PluginEventHandler
         // Deferred warmup/AIM cfg — server is now fully active when RoundStart fires
         _matchManager.OnFirstRoundStart(CounterStrikeSharp.API.Server.MapName);
 
+        // The engine may have replaced a bot since the last round.
+        _matchManager.ApplyBotNames();
+
         var ctx = _matchManager.Context;
 
         if (ctx?.State == MatchState.Warmup)
