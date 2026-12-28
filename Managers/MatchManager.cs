@@ -26,6 +26,12 @@ public class MatchManager
     public const float EmptyCheckInterval = 5f;
     private static readonly TimeSpan EmptyMatchGrace  = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan EmptyWarmupGrace = TimeSpan.FromMinutes(2);
+    // Long enough for a player who is still loading the map to show up.
+    private static readonly TimeSpan EmptyAimGrace    = TimeSpan.FromSeconds(30);
+
+    // Empty-server tracking while no match is active, see CheckForEmptyAim.
+    private bool _aimHadPlayers;
+    private DateTime? _aimEmptySince;
 
     public MatchContext? Context { get; private set; }
 
@@ -258,6 +264,7 @@ public class MatchManager
             // survived a map reload into AIM.
             Console.WriteLine($"[CS2Match] Map starting (AIM mode): {mapName}");
             _aimManager.OnAimMapStart(mapName);
+            ResetAimEmptyTracking();
             return;
         }
 
@@ -1338,7 +1345,12 @@ public class MatchManager
     public void CheckForEmptyServer()
     {
         var ctx = Context;
-        if (ctx == null) return;
+        if (ctx == null)
+        {
+            CheckForEmptyAim();
+            return;
+        }
+        ResetAimEmptyTracking();
 
         if (AnyHumanConnected())
         {
@@ -1356,6 +1368,36 @@ public class MatchManager
         var grace = IsPastWarmup ? EmptyMatchGrace : EmptyWarmupGrace;
         if (DateTime.UtcNow - ctx.EmptySince.Value >= grace)
             AbandonMatch();
+    }
+
+    /// <summary>
+    /// Reloads the AIM map once everyone who played on it has left, so the old
+    /// score is dropped and the engine closes any GOTV demo still recording.
+    /// Runs once per visit: a map nobody has joined since it loaded is left alone.
+    /// </summary>
+    private void CheckForEmptyAim()
+    {
+        if (AnyHumanConnected())
+        {
+            _aimHadPlayers = true;
+            _aimEmptySince = null;
+            return;
+        }
+
+        if (!_aimHadPlayers) return;
+
+        _aimEmptySince ??= DateTime.UtcNow;
+        if (DateTime.UtcNow - _aimEmptySince.Value < EmptyAimGrace) return;
+
+        Console.WriteLine("[CS2Match] No human players left in AIM mode — reloading the AIM map.");
+        ResetAimEmptyTracking();
+        _aimManager.EnterAimMode();
+    }
+
+    private void ResetAimEmptyTracking()
+    {
+        _aimHadPlayers = false;
+        _aimEmptySince = null;
     }
 
     /// <summary>

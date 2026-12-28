@@ -280,6 +280,8 @@ When no match is active (on plugin load, after a series ends, or after `ser_plug
 
 The same happens when everyone leaves a match: at once from the knife round on, after 2 minutes during warmup. The lobby is cancelled through `MapCancelWebhookUrl`.
 
+When everyone leaves AIM mode itself, the AIM map is reloaded after 30 seconds, which resets the score.
+
 Edit `aim.cfg` to configure respawn, buy settings, round time, etc. for your aim map.
 
 ---

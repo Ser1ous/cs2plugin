@@ -145,7 +145,8 @@ public class CS2Plugin : BasePlugin, IPluginConfig<PluginConfig>
             _aimManager.EnterAimMode();
         });
 
-        // Return to AIM mode when everyone has left a match.
+        // Return to AIM mode when everyone has left a match, and reload the
+        // AIM map when everyone has left it.
         AddTimer(MatchManager.EmptyCheckInterval, _matchManager.CheckForEmptyServer, TimerFlags.REPEAT);
 
         Console.WriteLine("[CS2Match] Plugin loaded successfully.");
